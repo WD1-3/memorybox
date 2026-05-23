@@ -1,0 +1,38 @@
+export const memories = [
+  {
+    id: "1",
+    title: "AI Agent 产品设计趋势",
+    type: "Article",
+    time: "3 天前保存",
+    reason: "你可能关注 AI 如何在多步骤任务中记住上下文。",
+    summary: "文章讨论 AI Agent 如何从单点工具变成多步骤工作流。",
+    tag: "AI 产品",
+  },
+  {
+    id: "2",
+    title: "三端同步体验调研",
+    type: "Research",
+    time: "昨天保存",
+    reason: "这可能和 MemoryBox 的 Web、Mobile、浏览器插件设计有关。",
+    summary: "调研了多端保存、同步、复习提醒的体验路径。",
+    tag: "产品调研",
+  },
+  {
+    id: "3",
+    title: "每日复习机制案例",
+    type: "Note",
+    time: "7 天前保存",
+    reason: "这条资料适合转成复习卡片，帮助你以后重新想起。",
+    summary: "复习机制的关键不是提醒数量，而是提醒保存原因。",
+    tag: "复习机制",
+  },
+  {
+    id: "4",
+    title: "个人知识库为什么会失败",
+    type: "Quote",
+    time: "10 天前保存",
+    reason: "这可以帮助你设计一个不靠用户手动整理的产品。",
+    summary: "用户真正需要的不是整理系统，而是重新激活机制。",
+    tag: "知识管理",
+  },
+];
