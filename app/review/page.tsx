@@ -8,6 +8,7 @@ import {
   getRecommendedSpace,
   getTodayReviewItems,
   getReviewProgress,
+  getReviewNextActions,
   getReviewSummary,
   getSpaceDisplayName,
   reviewMemory,
@@ -114,6 +115,7 @@ export default function ReviewPage() {
   const reviewProgress = getReviewProgress();
   const sessionActions = getCurrentReviewSessionActions(3);
   const reviewSummary = getReviewSummary(sessionActions);
+  const reviewNextActions = getReviewNextActions(sessionActions);
   const totalToday = reviewProgress.total;
   const progressLabel =
     totalToday === 0
@@ -282,7 +284,12 @@ export default function ReviewPage() {
                       className="grid gap-3 rounded-[16px] bg-[var(--paper-soft)] p-4 md:grid-cols-[1fr_auto]"
                     >
                       <div>
-                        <p className="text-sm font-semibold">{action.itemTitle}</p>
+                        <Link
+                          href={`/memory/${action.itemId}`}
+                          className="text-sm font-semibold text-[var(--ink)] hover:text-[var(--blue)]"
+                        >
+                          {action.itemTitle}
+                        </Link>
                         <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
                           {action.action === "space"
                             ? `已加入「${getSpaceDisplayName(action.spaceId)}」`
@@ -305,6 +312,42 @@ export default function ReviewPage() {
               ) : (
                 <p className="mt-5 text-sm leading-7 text-[var(--muted)]">
                   今天还没有新的 Review 动作。可以先去 Capture 放进一条内容，或回到 Today 看看下一条该回来的记忆。
+                </p>
+              )}
+            </div>
+
+            <div className="mt-8 rounded-[18px] border border-[var(--line)] bg-white p-5">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="eyebrow">Recommended Next Actions</p>
+                  <h3 className="mt-2 text-xl font-semibold">建议下一步</h3>
+                </div>
+                <span className="rounded-full bg-[var(--paper-soft)] px-3 py-1 text-xs text-[var(--muted)]">
+                  {reviewNextActions.length} 条建议
+                </span>
+              </div>
+
+              {reviewNextActions.length > 0 ? (
+                <div className="mt-5 grid gap-3 md:grid-cols-2">
+                  {reviewNextActions.map((action) => (
+                    <Link
+                      key={action.id}
+                      href={`/memory/${action.itemId}`}
+                      className="rounded-[16px] border border-[var(--line)] bg-[var(--paper-soft)] p-4 hover:-translate-y-0.5 hover:bg-white"
+                    >
+                      <span className="rounded-full bg-white px-3 py-1 text-xs text-[var(--muted)]">
+                        {action.type === "create_task" ? "转为任务" : "生成卡片"}
+                      </span>
+                      <p className="mt-3 text-sm font-semibold">{action.title}</p>
+                      <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+                        {action.reason}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-5 text-sm leading-7 text-[var(--muted)]">
+                  本轮没有需要立即转化的资料。稍后复习和移出记忆流的内容不会强行推荐下一步。
                 </p>
               )}
             </div>

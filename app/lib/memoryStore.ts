@@ -1,156 +1,86 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type {
+  AICuratorJob,
+  AppSettings,
+  MemoryActionLog,
+  MemoryBoxState,
+  MemoryCard,
+  MemoryCardDifficulty,
+  MemoryItem,
+  MemoryStatus,
+  MemoryTask,
+  MemoryTaskStatus,
+  ReviewAction,
+  ReviewActionType,
+  ReviewNextAction,
+  ReviewProgress,
+  ReviewScheduleOption,
+  ReviewSession,
+  ReviewSummary,
+  SearchMatchedField,
+  SearchResult,
+  SmartSpace,
+  SourceType,
+  SpaceCuratorSnapshot,
+  SpaceMemoryReason,
+  SpaceStats,
+  VisualTone,
+  MemorySearchCue,
+  MemorySearchMatch,
+  MemorySearchSnapshot,
+} from "./types";
+import { MEMORYBOX_SCHEMA_VERSION } from "./types";
+import {
+  LEGACY_MEMORY_KEY,
+  LEGACY_REVIEW_ACTIONS_KEY,
+  LEGACY_SPACES_KEY,
+  loadLegacyCollection,
+  loadRawAppData,
+  saveAppData,
+} from "./store/storageClient";
 
-export type MemoryStatus = "active" | "archived" | "deleted";
-export type ReviewActionType = "space" | "later" | "archive";
-export type SmartSpaceType = "manual" | "ai" | "pinned";
-export type SourceType = "link" | "note" | "idea";
-export type VisualTone = "dawn" | "ocean" | "sage" | "ink";
-
-export type MemoryItem = {
-  id: string;
-  title: string;
-  type: string;
-  time: string;
-  reason: string;
-  whyNow: string;
-  summary: string;
-  tag: string;
-  rawContent: string;
-  createdAt: string;
-  updatedAt: string;
-  nextReviewAt: string;
-  recommendedSpaceId: string | null;
-  sourceType: SourceType;
-  status: MemoryStatus;
-  reviewCount: number;
-  lastReviewedAt: string | null;
-  lastAction: ReviewActionType | null;
-  visualTone: VisualTone;
+export type {
+  AICuratorJob,
+  AppSettings,
+  MemoryActionLog,
+  MemoryBoxState,
+  MemoryCard,
+  MemoryCardDifficulty,
+  MemoryItem,
+  MemoryStatus,
+  MemoryTask,
+  MemoryTaskStatus,
+  ReviewAction,
+  ReviewActionType,
+  ReviewNextAction,
+  ReviewProgress,
+  ReviewScheduleOption,
+  ReviewSession,
+  ReviewSummary,
+  SearchMatchedField,
+  SearchResult,
+  SmartSpace,
+  SourceType,
+  SpaceCuratorSnapshot,
+  SpaceMemoryReason,
+  SpaceStats,
+  VisualTone,
+  MemorySearchCue,
+  MemorySearchMatch,
+  MemorySearchSnapshot,
 };
 
-export type ReviewAction = {
-  id: string;
-  sessionId: string | null;
-  itemId: string;
-  itemTitle: string;
-  action: ReviewActionType;
-  spaceId: string | null;
-  createdAt: string;
-};
-
-export type ReviewSession = {
-  id: string;
-  startedAt: string;
-  completedAt: string | null;
-  itemIds: string[];
-  completedCount: number;
-};
-
-export type SmartSpace = {
-  id: string;
-  name: string;
-  description: string;
-  type: SmartSpaceType;
-  icon: string;
-  color: string;
-  insightSummary: string;
-  signal: string;
-  nextStep: string;
-  itemIds: string[];
-  createdAt: string;
-};
-
-export type AICuratorJob = {
-  id: string;
-  memoryId: string | null;
-  kind: "capture" | "today" | "review" | "space";
-  summary: string;
-  status: "ready";
-  createdAt: string;
-};
-
-export type SpaceMemoryReason = {
-  label: string;
-  title: string;
-  detail: string;
-};
-
-export type SpaceCuratorSnapshot = {
-  headline: string;
-  summary: string;
-  chips: string[];
-  nextPrompt: string;
-};
-
-export type MemorySearchCue = {
-  label: string;
-  detail: string;
-};
-
-export type MemorySearchMatch = {
-  memory: MemoryItem;
-  cues: MemorySearchCue[];
-};
-
-export type MemorySearchSnapshot = {
-  headline: string;
-  summary: string;
-  chips: string[];
-  suggestedQueries: string[];
-  matches: MemorySearchMatch[];
-};
-
-export type SearchMatchedField =
-  | "title"
-  | "why"
-  | "summary"
-  | "tags"
-  | "space"
-  | "source";
-
-export type SearchResult = {
-  item: MemoryItem;
-  matchReason: string;
-  matchedField: SearchMatchedField;
-};
-
-export type ReviewSummary = {
-  total: number;
-  addedToSpace: number;
-  reviewLater: number;
-  removedFromFlow: number;
-  actions: ReviewAction[];
-};
-
-export type ReviewProgress = {
-  completed: number;
-  total: number;
-  remaining: number;
-};
-
-export type SpaceStats = {
-  itemCount: number;
-  activeItemCount: number;
-  dueItemCount: number;
-  recentAddedAt: string | null;
-  recentAddedLabel: string;
-};
-
-type MemoryBoxState = {
-  memories: MemoryItem[];
-  spaces: SmartSpace[];
-  reviewActions: ReviewAction[];
-  reviewSessions: ReviewSession[];
-  aiCuratorJobs: AICuratorJob[];
-};
-
-const STORAGE_KEY = "memorybox_state_v2";
-const LEGACY_MEMORY_KEY = "memorybox_items_v1";
-const LEGACY_REVIEW_ACTIONS_KEY = "memorybox_review_actions_v1";
-const LEGACY_SPACES_KEY = "memorybox_spaces_v1";
 const REVIEW_LATER_DAYS = 3;
+const DEFAULT_SEED_NOW = Date.UTC(2026, 4, 24, 8, 0, 0);
+const MEMORY_TASK_STATUSES: MemoryTaskStatus[] = ["todo", "doing", "done"];
+const MEMORY_CARD_DIFFICULTIES: MemoryCardDifficulty[] = ["new", "easy", "again"];
+const DEFAULT_SETTINGS: AppSettings = {
+  theme: "apple-light",
+  reviewDailyLimit: 3,
+  backupReminderEnabled: true,
+};
 
 const DEFAULT_SPACE_IDS = [
   "top-of-mind",
@@ -163,12 +93,24 @@ const listeners = new Set<() => void>();
 const SERVER_SNAPSHOT = createDefaultState();
 let clientStateCache: MemoryBoxState | null = null;
 
+function isInActiveFlow(memory: MemoryItem) {
+  return memory.status === "active" && memory.active;
+}
+
 function createIsoOffset(hoursAgo: number) {
   return new Date(Date.now() - hoursAgo * 60 * 60 * 1000).toISOString();
 }
 
 function createIsoFromNow(hoursFromNow: number) {
   return new Date(Date.now() + hoursFromNow * 60 * 60 * 1000).toISOString();
+}
+
+function createSeedIsoOffset(hoursAgo: number) {
+  return new Date(DEFAULT_SEED_NOW - hoursAgo * 60 * 60 * 1000).toISOString();
+}
+
+function createIsoDaysFromNow(daysFromNow: number) {
+  return createIsoFromNow(daysFromNow * 24);
 }
 
 function isUrl(text: string) {
@@ -418,8 +360,8 @@ function createDefaultState(): MemoryBoxState {
       summary:
         "一组关于 AI Agent 如何记住上下文、如何把工具升级成工作流的产品观察。",
       type: "Article",
-      createdAt: createIsoOffset(72),
-      nextReviewAt: createIsoOffset(6),
+      createdAt: createSeedIsoOffset(72),
+      nextReviewAt: createSeedIsoOffset(6),
       recommendedSpaceId: "product-research",
       visualTone: "ocean",
     }),
@@ -430,8 +372,8 @@ function createDefaultState(): MemoryBoxState {
       summary:
         "围绕浏览器保存、移动分享和后续提醒的体验链路做了一组跨端调研。",
       type: "Research",
-      createdAt: createIsoOffset(30),
-      nextReviewAt: createIsoOffset(2),
+      createdAt: createSeedIsoOffset(30),
+      nextReviewAt: createSeedIsoOffset(2),
       recommendedSpaceId: "product-research",
       visualTone: "ink",
     }),
@@ -442,8 +384,8 @@ function createDefaultState(): MemoryBoxState {
       summary:
         "关于复习体验如何从“看见过”升级到“做出决定”的一条核心产品判断。",
       type: "Note",
-      createdAt: createIsoOffset(12),
-      nextReviewAt: createIsoOffset(1),
+      createdAt: createSeedIsoOffset(12),
+      nextReviewAt: createSeedIsoOffset(1),
       recommendedSpaceId: "top-of-mind",
       visualTone: "dawn",
     }),
@@ -454,8 +396,8 @@ function createDefaultState(): MemoryBoxState {
       summary:
         "一条关于 MemoryBox 视觉方向的界面原则，强调低压力和私人记忆空间感。",
       type: "Idea",
-      createdAt: createIsoOffset(8),
-      nextReviewAt: createIsoOffset(10),
+      createdAt: createSeedIsoOffset(8),
+      nextReviewAt: createSeedIsoOffset(10),
       recommendedSpaceId: "interaction-inspiration",
       visualTone: "sage",
     }),
@@ -517,6 +459,9 @@ function createDefaultState(): MemoryBoxState {
     spaces,
     reviewActions: [],
     reviewSessions: [],
+    memoryTasks: [],
+    memoryCards: [],
+    memoryActionLogs: [],
     aiCuratorJobs: memories.map((memory) => ({
       id: `job-${memory.id}`,
       memoryId: memory.id,
@@ -525,7 +470,13 @@ function createDefaultState(): MemoryBoxState {
       status: "ready",
       createdAt: memory.createdAt,
     })),
+    settings: { ...DEFAULT_SETTINGS },
+    schemaVersion: MEMORYBOX_SCHEMA_VERSION,
   };
+}
+
+export function createSeedAppData() {
+  return createDefaultState();
 }
 
 function normalizeMemory(memory: Partial<MemoryItem>): MemoryItem {
@@ -551,6 +502,7 @@ function normalizeMemory(memory: Partial<MemoryItem>): MemoryItem {
     nextReviewAt: memory.nextReviewAt ?? createIsoFromNow(18),
     recommendedSpaceId,
     sourceType: memory.sourceType ?? "note",
+    active: memory.active ?? memory.status !== "archived",
     status: memory.status ?? "active",
     reviewCount: memory.reviewCount ?? 0,
     lastReviewedAt: memory.lastReviewedAt ?? null,
@@ -597,7 +549,60 @@ function normalizeSession(session: Partial<ReviewSession>): ReviewSession {
   };
 }
 
+function normalizeTask(task: Partial<MemoryTask>): MemoryTask {
+  const createdAt = task.createdAt ?? new Date().toISOString();
+  const rawStatus = task.status ?? "todo";
+  const status = MEMORY_TASK_STATUSES.includes(rawStatus) ? rawStatus : "todo";
+
+  return {
+    id: task.id ?? crypto.randomUUID(),
+    sourceMemoryId: task.sourceMemoryId ?? "",
+    spaceId: task.spaceId ?? null,
+    title: task.title?.trim() || "处理这条资料",
+    description: task.description ?? "",
+    status,
+    createdAt,
+    updatedAt: task.updatedAt ?? createdAt,
+  };
+}
+
+function normalizeCard(card: Partial<MemoryCard>): MemoryCard {
+  const createdAt = card.createdAt ?? new Date().toISOString();
+  const rawDifficulty = card.difficulty ?? "new";
+  const difficulty = MEMORY_CARD_DIFFICULTIES.includes(rawDifficulty)
+    ? rawDifficulty
+    : "new";
+
+  return {
+    id: card.id ?? crypto.randomUUID(),
+    sourceMemoryId: card.sourceMemoryId ?? "",
+    question: card.question?.trim() || "这条资料最值得记住的观点是什么？",
+    answer: card.answer?.trim() || "还没有答案。",
+    difficulty,
+    nextReviewAt: card.nextReviewAt ?? createIsoDaysFromNow(1),
+    createdAt,
+    updatedAt: card.updatedAt ?? createdAt,
+  };
+}
+
+function normalizeMemoryActionLog(log: Partial<MemoryActionLog>): MemoryActionLog {
+  return {
+    id: log.id ?? crypto.randomUUID(),
+    itemId: log.itemId ?? "",
+    action: log.action ?? "review_rescheduled",
+    label: log.label ?? "记忆已更新",
+    metadata: log.metadata,
+    createdAt: log.createdAt ?? new Date().toISOString(),
+  };
+}
+
 function normalizeState(state: Partial<MemoryBoxState>): MemoryBoxState {
+  const settings = {
+    ...DEFAULT_SETTINGS,
+    ...(state.settings ?? {}),
+    theme: "apple-light" as const,
+  };
+
   return {
     memories: Array.isArray(state.memories)
       ? state.memories.map(normalizeMemory)
@@ -611,6 +616,15 @@ function normalizeState(state: Partial<MemoryBoxState>): MemoryBoxState {
     reviewSessions: Array.isArray(state.reviewSessions)
       ? state.reviewSessions.map(normalizeSession)
       : [],
+    memoryTasks: Array.isArray(state.memoryTasks)
+      ? state.memoryTasks.map(normalizeTask)
+      : [],
+    memoryCards: Array.isArray(state.memoryCards)
+      ? state.memoryCards.map(normalizeCard)
+      : [],
+    memoryActionLogs: Array.isArray(state.memoryActionLogs)
+      ? state.memoryActionLogs.map(normalizeMemoryActionLog)
+      : [],
     aiCuratorJobs: Array.isArray(state.aiCuratorJobs)
       ? state.aiCuratorJobs.map((job) => ({
           id: job.id ?? crypto.randomUUID(),
@@ -621,6 +635,12 @@ function normalizeState(state: Partial<MemoryBoxState>): MemoryBoxState {
           createdAt: job.createdAt ?? new Date().toISOString(),
         }))
       : [],
+    settings,
+    schemaVersion:
+      typeof state.schemaVersion === "number"
+        ? Math.max(state.schemaVersion, MEMORYBOX_SCHEMA_VERSION)
+        : MEMORYBOX_SCHEMA_VERSION,
+    exportedAt: state.exportedAt,
   };
 }
 
@@ -629,21 +649,17 @@ function migrateLegacyState(): MemoryBoxState | null {
     return null;
   }
 
-  const legacyMemories = window.localStorage.getItem(LEGACY_MEMORY_KEY);
-  const legacySpaces = window.localStorage.getItem(LEGACY_SPACES_KEY);
-  const legacyActions = window.localStorage.getItem(LEGACY_REVIEW_ACTIONS_KEY);
+  const parsedMemories = loadLegacyCollection(LEGACY_MEMORY_KEY);
+  const parsedSpaces = loadLegacyCollection(LEGACY_SPACES_KEY);
+  const parsedActions = loadLegacyCollection(LEGACY_REVIEW_ACTIONS_KEY);
 
-  if (!legacyMemories && !legacySpaces && !legacyActions) {
+  if (!parsedMemories && !parsedSpaces && !parsedActions) {
     return null;
   }
 
   try {
-    const parsedMemories = legacyMemories ? JSON.parse(legacyMemories) : [];
-    const parsedSpaces = legacySpaces ? JSON.parse(legacySpaces) : [];
-    const parsedActions = legacyActions ? JSON.parse(legacyActions) : [];
-
     const memories = Array.isArray(parsedMemories)
-      ? parsedMemories.map((memory: Partial<MemoryItem>) =>
+      ? (parsedMemories as Partial<MemoryItem>[]).map((memory) =>
           createMemory({
             id: memory.id,
             content: memory.rawContent ?? memory.title ?? "",
@@ -663,11 +679,11 @@ function migrateLegacyState(): MemoryBoxState | null {
       : createDefaultState().memories;
 
     const spaces = Array.isArray(parsedSpaces)
-      ? parsedSpaces.map((space: Partial<SmartSpace>) => normalizeSpace(space))
+      ? (parsedSpaces as Partial<SmartSpace>[]).map((space) => normalizeSpace(space))
       : createDefaultState().spaces;
 
     const reviewActions = Array.isArray(parsedActions)
-      ? parsedActions.map((action: { action?: string; [key: string]: unknown }) =>
+      ? (parsedActions as Array<{ action?: string; [key: string]: unknown }>).map((action) =>
           normalizeAction({
             id: typeof action.id === "string" ? action.id : undefined,
             itemId: typeof action.itemId === "string" ? action.itemId : "",
@@ -692,6 +708,9 @@ function migrateLegacyState(): MemoryBoxState | null {
       spaces,
       reviewActions,
       reviewSessions: [],
+      memoryTasks: [],
+      memoryCards: [],
+      memoryActionLogs: [],
       aiCuratorJobs: memories.map((memory) => ({
         id: `job-${memory.id}`,
         memoryId: memory.id,
@@ -711,7 +730,7 @@ function getServerSnapshot() {
 }
 
 function loadClientState(): MemoryBoxState {
-  const saved = window.localStorage.getItem(STORAGE_KEY);
+  const saved = loadRawAppData();
 
   if (!saved) {
     const migratedState = migrateLegacyState() ?? createDefaultState();
@@ -720,8 +739,7 @@ function loadClientState(): MemoryBoxState {
   }
 
   try {
-    const parsed = JSON.parse(saved);
-    const normalized = normalizeState(parsed);
+    const normalized = normalizeState(saved as Partial<MemoryBoxState>);
     writeState(normalized, false);
     return normalized;
   } catch {
@@ -751,7 +769,7 @@ function writeState(state: MemoryBoxState, shouldNotify = true) {
     return;
   }
 
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  saveAppData(state);
 
   if (shouldNotify) {
     listeners.forEach((listener) => listener());
@@ -808,7 +826,7 @@ function getReviewSessionForDisplay(
 }
 
 function getDueReviewItems(state: MemoryBoxState) {
-  const activeMemories = state.memories.filter((memory) => memory.status === "active");
+  const activeMemories = state.memories.filter(isInActiveFlow);
   const now = Date.now();
 
   const sorted = [...activeMemories].sort((left, right) => {
@@ -844,7 +862,7 @@ function getSpaceTypePriority(space: SmartSpace) {
 function getFocusSpacesFromState(state: MemoryBoxState, limit = 3) {
   const activeMemoryIds = new Set(
     state.memories
-      .filter((memory) => memory.status === "active")
+      .filter(isInActiveFlow)
       .map((memory) => memory.id)
   );
 
@@ -1036,7 +1054,12 @@ function createMemorySearchMatch(
     spaces,
     reviewActions: [],
     reviewSessions: [],
+    memoryTasks: [],
+    memoryCards: [],
+    memoryActionLogs: [],
     aiCuratorJobs: [],
+    settings: { ...DEFAULT_SETTINGS },
+    schemaVersion: MEMORYBOX_SCHEMA_VERSION,
   };
   const tokens = getSearchTokens(normalizedQuery, state);
   const spaceName = resolveSpaceDisplayName(memory.recommendedSpaceId, spaces).toLowerCase();
@@ -1223,7 +1246,12 @@ function createSearchResult(
     spaces,
     reviewActions: [],
     reviewSessions: [],
+    memoryTasks: [],
+    memoryCards: [],
+    memoryActionLogs: [],
     aiCuratorJobs: [],
+    settings: { ...DEFAULT_SETTINGS },
+    schemaVersion: MEMORYBOX_SCHEMA_VERSION,
   };
   const tokens = getSearchTokens(normalizedQuery, searchState);
   const recommendedSpaceName = resolveSpaceDisplayName(
@@ -1384,7 +1412,7 @@ export function useMemoryBoxState() {
 }
 
 export function getMemories() {
-  return readState().memories.filter((memory) => memory.status === "active");
+  return readState().memories.filter(isInActiveFlow);
 }
 
 export function getArchivedMemories() {
@@ -1430,6 +1458,69 @@ export function getReviewSummary(actions: ReviewAction[]): ReviewSummary {
     removedFromFlow: actions.filter((action) => action.action === "archive").length,
     actions,
   };
+}
+
+function isHighValueMemory(memory: MemoryItem) {
+  const joined = `${memory.title} ${memory.summary} ${memory.reason} ${memory.tag}`;
+
+  return (
+    memory.recommendedSpaceId === "product-research" ||
+    memory.reviewCount > 0 ||
+    /高价值|核心|重要|PRD|AI|产品|设计/i.test(joined)
+  );
+}
+
+function isKnowledgeMemory(memory: MemoryItem) {
+  const joined = `${memory.title} ${memory.summary} ${memory.reason} ${memory.tag}`;
+
+  return /知识管理|AI|PRD/i.test(joined);
+}
+
+export function getReviewNextActions(actions: ReviewAction[]): ReviewNextAction[] {
+  const state = readState();
+  const nextActions: ReviewNextAction[] = [];
+  const seen = new Set<string>();
+
+  for (const action of actions) {
+    if (action.action !== "space") {
+      continue;
+    }
+
+    const memory = state.memories.find((item) => item.id === action.itemId);
+
+    if (!memory) {
+      continue;
+    }
+
+    if (isHighValueMemory(memory)) {
+      const id = `${memory.id}-task`;
+      seen.add(id);
+      nextActions.push({
+        id,
+        itemId: memory.id,
+        type: "create_task",
+        title: `把《${memory.title}》转为任务`,
+        reason: "这条资料已经被加入 Space，说明它不只是值得保存，还可能值得推进成下一步行动。",
+      });
+    }
+
+    if (isKnowledgeMemory(memory)) {
+      const id = `${memory.id}-card`;
+
+      if (!seen.has(id)) {
+        seen.add(id);
+        nextActions.push({
+          id,
+          itemId: memory.id,
+          type: "create_card",
+          title: `把《${memory.title}》生成记忆卡片`,
+          reason: "它包含知识管理、AI 或 PRD 相关信号，更适合长期复习，而不是只放在 Memory 里。",
+        });
+      }
+    }
+  }
+
+  return nextActions.slice(0, 3);
 }
 
 export function getMemoryReviewActions(itemId: string) {
@@ -1479,7 +1570,7 @@ export function getItemsBySpace(spaceId: string) {
 export function getSpaceStats(spaceId: string): SpaceStats {
   const state = readState();
   const items = getSpaceItemsFromState(state, spaceId);
-  const activeItems = items.filter((memory) => memory.status === "active");
+  const activeItems = items.filter(isInActiveFlow);
   const now = Date.now();
   const dueItemCount = activeItems.filter(
     (memory) => new Date(memory.nextReviewAt).getTime() <= now
@@ -1551,33 +1642,36 @@ export function addMemory(content: string, reason = "") {
 }
 
 export function archiveMemory(id: string) {
-  updateState((state) => ({
-    ...state,
-    memories: state.memories.map((memory) =>
-      memory.id === id
-        ? normalizeMemory({
-            ...memory,
-            status: "archived",
-            updatedAt: new Date().toISOString(),
-          })
-        : memory
-    ),
-  }));
+  updateState((state) => {
+    const item = state.memories.find((memory) => memory.id === id);
+
+    if (!item) {
+      return state;
+    }
+
+    return {
+      ...state,
+      memories: state.memories.map((memory) =>
+        memory.id === id
+          ? normalizeMemory({
+              ...memory,
+              active: false,
+              status: "archived",
+              updatedAt: new Date().toISOString(),
+            })
+          : memory
+      ),
+      memoryActionLogs: appendMemoryActionLog(state.memoryActionLogs, {
+        itemId: id,
+        action: "archived",
+        label: "归档记忆",
+      }),
+    };
+  });
 }
 
 export function restoreMemory(id: string) {
-  updateState((state) => ({
-    ...state,
-    memories: state.memories.map((memory) =>
-      memory.id === id
-        ? normalizeMemory({
-            ...memory,
-            status: "active",
-            updatedAt: new Date().toISOString(),
-          })
-        : memory
-    ),
-  }));
+  restoreMemoryToFlow(id);
 }
 
 export function deleteMemory(id: string) {
@@ -1596,26 +1690,7 @@ export function deleteMemory(id: string) {
 }
 
 export function addMemoryToSpace(spaceId: string, itemId: string) {
-  updateState((state) => ({
-    ...state,
-    memories: state.memories.map((memory) =>
-      memory.id === itemId
-        ? normalizeMemory({
-            ...memory,
-            recommendedSpaceId: spaceId,
-            updatedAt: new Date().toISOString(),
-          })
-        : memory
-    ),
-    spaces: state.spaces.map((space) =>
-      space.id === spaceId && !space.itemIds.includes(itemId)
-        ? normalizeSpace({
-            ...space,
-            itemIds: [itemId, ...space.itemIds],
-          })
-        : space
-    ),
-  }));
+  setMemorySpace(itemId, spaceId);
 }
 
 export function getMemoryItems() {
@@ -1643,6 +1718,249 @@ export function updateMemoryItem(itemId: string, patch: Partial<MemoryItem>) {
   return readState().memories;
 }
 
+export function getMemoryItemById(itemId: string) {
+  return getMemoryById(itemId);
+}
+
+export function getMemoryTasks() {
+  return readState().memoryTasks;
+}
+
+export function getTasksByMemoryId(memoryId: string) {
+  return readState().memoryTasks.filter((task) => task.sourceMemoryId === memoryId);
+}
+
+export function createMemoryTask(input: {
+  sourceMemoryId: string;
+  title: string;
+  description: string;
+  spaceId?: string | null;
+}) {
+  const sourceMemory = getMemoryItemById(input.sourceMemoryId);
+  const nextTask = normalizeTask({
+    sourceMemoryId: input.sourceMemoryId,
+    title: input.title,
+    description: input.description,
+    spaceId: input.spaceId ?? sourceMemory?.recommendedSpaceId ?? null,
+    status: "todo",
+  });
+
+  updateState((state) => ({
+    ...state,
+    memoryTasks: [nextTask, ...state.memoryTasks],
+    memoryActionLogs: appendMemoryActionLog(state.memoryActionLogs, {
+      itemId: nextTask.sourceMemoryId,
+      action: "task_created",
+      label: `转为任务：${nextTask.title}`,
+      metadata: { taskId: nextTask.id },
+    }),
+  }));
+
+  return nextTask;
+}
+
+export function updateMemoryTask(taskId: string, patch: Partial<MemoryTask>) {
+  updateState((state) => ({
+    ...state,
+    memoryTasks: state.memoryTasks.map((task) =>
+      task.id === taskId
+        ? normalizeTask({
+            ...task,
+            ...patch,
+            updatedAt: new Date().toISOString(),
+          })
+        : task
+    ),
+  }));
+
+  return readState().memoryTasks;
+}
+
+export function getMemoryCards() {
+  return readState().memoryCards;
+}
+
+export function getCardsByMemoryId(memoryId: string) {
+  return readState().memoryCards.filter((card) => card.sourceMemoryId === memoryId);
+}
+
+export function createMemoryCard(input: {
+  sourceMemoryId: string;
+  question: string;
+  answer: string;
+}) {
+  const nextCard = normalizeCard({
+    sourceMemoryId: input.sourceMemoryId,
+    question: input.question,
+    answer: input.answer,
+    difficulty: "new",
+    nextReviewAt: createIsoDaysFromNow(1),
+  });
+
+  updateState((state) => ({
+    ...state,
+    memoryCards: [nextCard, ...state.memoryCards],
+    memoryActionLogs: appendMemoryActionLog(state.memoryActionLogs, {
+      itemId: nextCard.sourceMemoryId,
+      action: "card_created",
+      label: `生成记忆卡片：${nextCard.question}`,
+      metadata: { cardId: nextCard.id },
+    }),
+  }));
+
+  return nextCard;
+}
+
+export function updateMemoryCard(cardId: string, patch: Partial<MemoryCard>) {
+  updateState((state) => ({
+    ...state,
+    memoryCards: state.memoryCards.map((card) =>
+      card.id === cardId
+        ? normalizeCard({
+            ...card,
+            ...patch,
+            updatedAt: new Date().toISOString(),
+          })
+        : card
+    ),
+  }));
+
+  return readState().memoryCards;
+}
+
+export function recordMemoryActionLog(log: Partial<MemoryActionLog>) {
+  updateState((state) => ({
+    ...state,
+    memoryActionLogs: [normalizeMemoryActionLog(log), ...state.memoryActionLogs],
+  }));
+}
+
+export function getMemoryActionLogs(itemId: string) {
+  return readState().memoryActionLogs.filter((log) => log.itemId === itemId);
+}
+
+function appendMemoryActionLog(
+  logs: MemoryActionLog[],
+  log: Omit<MemoryActionLog, "id" | "createdAt">
+) {
+  return [
+    normalizeMemoryActionLog({
+      ...log,
+      createdAt: new Date().toISOString(),
+    }),
+    ...logs,
+  ];
+}
+
+export function setMemorySpace(itemId: string, spaceId: string) {
+  updateState((state) => {
+    const item = state.memories.find((memory) => memory.id === itemId);
+    const space = state.spaces.find((entry) => entry.id === spaceId);
+
+    if (!item || !space) {
+      return state;
+    }
+
+    return {
+      ...state,
+      memories: state.memories.map((memory) =>
+        memory.id === itemId
+          ? normalizeMemory({
+              ...memory,
+              recommendedSpaceId: spaceId,
+              active: true,
+              status: memory.status === "archived" ? "active" : memory.status,
+              updatedAt: new Date().toISOString(),
+            })
+          : memory
+      ),
+      spaces: state.spaces.map((entry) =>
+        entry.id === spaceId
+          ? normalizeSpace({
+              ...entry,
+              itemIds: entry.itemIds.includes(itemId)
+                ? entry.itemIds
+                : [itemId, ...entry.itemIds],
+            })
+          : normalizeSpace({
+              ...entry,
+              itemIds: entry.itemIds.filter((currentId) => currentId !== itemId),
+            })
+      ),
+      memoryActionLogs: appendMemoryActionLog(state.memoryActionLogs, {
+        itemId,
+        action: "space_changed",
+        label: `加入 Space：${space.name}`,
+        metadata: { spaceId, spaceName: space.name },
+      }),
+    };
+  });
+}
+
+function getReviewSchedulePatch(option: ReviewScheduleOption) {
+  if (option === "today") {
+    return {
+      nextReviewAt: createIsoOffset(1),
+      active: true,
+      label: "重新安排复习：今天",
+    };
+  }
+
+  if (option === "off") {
+    return {
+      nextReviewAt: createIsoFromNow(365 * 24),
+      active: false,
+      label: "不再主动提醒",
+    };
+  }
+
+  const days = option === "3d" ? 3 : option === "7d" ? 7 : 30;
+
+  return {
+    nextReviewAt: createIsoFromNow(days * 24),
+    active: true,
+    label: `重新安排复习：${days} 天后`,
+  };
+}
+
+export function rescheduleMemory(itemId: string, option: ReviewScheduleOption) {
+  updateState((state) => {
+    const item = state.memories.find((memory) => memory.id === itemId);
+
+    if (!item) {
+      return state;
+    }
+
+    const patch = getReviewSchedulePatch(option);
+
+    return {
+      ...state,
+      memories: state.memories.map((memory) =>
+        memory.id === itemId
+          ? normalizeMemory({
+              ...memory,
+              active: patch.active,
+              status: memory.status === "archived" ? "active" : memory.status,
+              nextReviewAt: patch.nextReviewAt,
+              lastAction: option === "off" ? memory.lastAction : "later",
+              whyNow:
+                option === "off"
+                  ? "你选择了不再主动提醒。它仍然保存在记忆里，但不会进入每日复习流。"
+                  : `你手动把它安排到${option === "today" ? "今天" : patch.label.replace("重新安排复习：", "")}重新出现。`,
+              updatedAt: new Date().toISOString(),
+            })
+          : memory
+      ),
+      memoryActionLogs: appendMemoryActionLog(state.memoryActionLogs, {
+        itemId,
+        action: "review_rescheduled",
+        label: patch.label,
+        metadata: { option },
+      }),
+    };
+  });
+}
+
 export function reviewLater(itemId: string, days = REVIEW_LATER_DAYS) {
   updateMemoryItem(itemId, {
     nextReviewAt: createIsoFromNow(days * 24),
@@ -1652,7 +1970,65 @@ export function reviewLater(itemId: string, days = REVIEW_LATER_DAYS) {
 }
 
 export function removeFromActiveFlow(itemId: string) {
-  archiveMemory(itemId);
+  updateState((state) => {
+    const item = state.memories.find((memory) => memory.id === itemId);
+
+    if (!item) {
+      return state;
+    }
+
+    return {
+      ...state,
+      memories: state.memories.map((memory) =>
+        memory.id === itemId
+          ? normalizeMemory({
+              ...memory,
+              active: false,
+              updatedAt: new Date().toISOString(),
+            })
+          : memory
+      ),
+      memoryActionLogs: appendMemoryActionLog(state.memoryActionLogs, {
+        itemId,
+        action: "removed_from_flow",
+        label: "移出主动记忆流",
+      }),
+    };
+  });
+}
+
+export function removeMemoryFromFlow(itemId: string) {
+  removeFromActiveFlow(itemId);
+}
+
+export function restoreMemoryToFlow(itemId: string) {
+  updateState((state) => {
+    const item = state.memories.find((memory) => memory.id === itemId);
+
+    if (!item) {
+      return state;
+    }
+
+    return {
+      ...state,
+      memories: state.memories.map((memory) =>
+        memory.id === itemId
+          ? normalizeMemory({
+              ...memory,
+              active: true,
+              status: memory.status === "archived" ? "active" : memory.status,
+              nextReviewAt: createIsoOffset(1),
+              updatedAt: new Date().toISOString(),
+            })
+          : memory
+      ),
+      memoryActionLogs: appendMemoryActionLog(state.memoryActionLogs, {
+        itemId,
+        action: "restored_to_flow",
+        label: "恢复主动记忆流",
+      }),
+    };
+  });
 }
 
 export function recordReviewAction(action: ReviewAction) {
@@ -1660,6 +2036,66 @@ export function recordReviewAction(action: ReviewAction) {
     ...state,
     reviewActions: [normalizeAction(action), ...state.reviewActions],
   }));
+}
+
+export function getAppData() {
+  return readState();
+}
+
+export function setAppData(data: Partial<MemoryBoxState>) {
+  const nextState = normalizeState(data);
+  writeState(nextState);
+  return nextState;
+}
+
+export function resetDemoData() {
+  const nextState = createDefaultState();
+  writeState(nextState);
+  return nextState;
+}
+
+export function exportAppData() {
+  const exportedState = normalizeState({
+    ...readState(),
+    settings: {
+      ...readState().settings,
+      lastExportedAt: new Date().toISOString(),
+    },
+    schemaVersion: MEMORYBOX_SCHEMA_VERSION,
+    exportedAt: new Date().toISOString(),
+  });
+
+  writeState(exportedState);
+
+  return JSON.stringify(exportedState, null, 2);
+}
+
+export function importAppData(json: string) {
+  try {
+    const parsed = JSON.parse(json);
+    const nextState = normalizeState(parsed);
+    writeState(nextState);
+    return nextState;
+  } catch {
+    throw new Error("文件格式不正确，请选择 MemoryBox 导出的 JSON 文件。");
+  }
+}
+
+export function getDataStats() {
+  const state = readState();
+
+  return {
+    memories: state.memories.length,
+    activeMemories: state.memories.filter(isInActiveFlow).length,
+    spaces: state.spaces.length,
+    tasks: state.memoryTasks.length,
+    cards: state.memoryCards.length,
+    archived: state.memories.filter((memory) => memory.status === "archived")
+      .length,
+    reviewActions: state.reviewActions.length,
+    schemaVersion: state.schemaVersion,
+    lastExportedAt: state.settings.lastExportedAt ?? null,
+  };
 }
 
 export function getSmartSpaces() {
@@ -1675,7 +2111,7 @@ export function searchMemories(query: string): SearchResult[] {
   }
 
   return state.memories
-    .filter((memory) => memory.status === "active")
+    .filter(isInActiveFlow)
     .map((memory) => createSearchResult(memory, normalizedQuery, state.spaces))
     .filter(Boolean)
     .sort((left, right) => right!.score - left!.score)
@@ -1833,10 +2269,11 @@ export function reviewMemory(
 
       if (action === "space") {
         return normalizeMemory({
-          ...memory,
-          recommendedSpaceId: spaceId,
-          reviewCount: memory.reviewCount + 1,
-          lastReviewedAt: actionAt,
+            ...memory,
+            recommendedSpaceId: spaceId,
+            active: true,
+            reviewCount: memory.reviewCount + 1,
+            lastReviewedAt: actionAt,
           lastAction: "space",
           nextReviewAt: createIsoFromNow(72),
           whyNow: `它已经被你确认为「${getSpaceNameById(
@@ -1860,6 +2297,7 @@ export function reviewMemory(
 
       return normalizeMemory({
         ...memory,
+        active: false,
         status: "archived",
         reviewCount: memory.reviewCount + 1,
         lastReviewedAt: actionAt,
@@ -1921,6 +2359,25 @@ export function reviewMemory(
       spaces: nextSpaces,
       reviewActions: nextReviewActions,
       reviewSessions: nextSessions,
+      memoryActionLogs: appendMemoryActionLog(state.memoryActionLogs, {
+        itemId: item.id,
+        action:
+          action === "space"
+            ? "space_changed"
+            : action === "later"
+              ? "review_rescheduled"
+              : "archived",
+        label:
+          action === "space"
+            ? `加入 Space：${getSpaceNameById(spaceId)}`
+            : action === "later"
+              ? "重新安排复习：3 天后"
+              : "归档记忆",
+        metadata:
+          action === "space" && spaceId
+            ? { spaceId, spaceName: getSpaceNameById(spaceId) }
+            : undefined,
+      }),
       aiCuratorJobs: nextJobs,
     };
   });
@@ -2054,7 +2511,7 @@ export function getCuratorFocusSpaces(limit = 3) {
 export function getMemorySearchSnapshot(query: string): MemorySearchSnapshot {
   const state = readState();
   const normalizedQuery = query.trim().toLowerCase();
-  const activeMemories = state.memories.filter((memory) => memory.status === "active");
+  const activeMemories = state.memories.filter(isInActiveFlow);
   const matches = activeMemories
     .map((memory) => createMemorySearchMatch(memory, normalizedQuery, state.spaces))
     .filter(Boolean)
@@ -2130,9 +2587,7 @@ export function getSpaceCuratorSnapshot(
     return null;
   }
 
-  const activeItems = getSpaceItemsFromState(state, spaceId).filter(
-    (memory) => memory.status === "active"
-  );
+  const activeItems = getSpaceItemsFromState(state, spaceId).filter(isInActiveFlow);
 
   if (activeItems.length === 0) {
     return {

@@ -32,6 +32,21 @@ const navItems = [
     href: "/memory",
     description: "记忆墙",
   },
+  {
+    name: "Tasks",
+    href: "/tasks",
+    description: "资料转行动",
+  },
+  {
+    name: "Cards",
+    href: "/cards",
+    description: "长期复习卡",
+  },
+  {
+    name: "Settings",
+    href: "/settings",
+    description: "Data backup",
+  },
 ];
 
 export function AppShell({

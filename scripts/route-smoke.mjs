@@ -18,16 +18,40 @@ const routes = [
     mustContain: ["Memory", "搜索你的记忆", "AI 工作流"],
   },
   {
+    path: "/tasks",
+    mustContain: ["Tasks", "把记忆变成", "还没有任务"],
+  },
+  {
+    path: "/cards",
+    mustContain: ["Cards", "把值得记住的资料", "还没有记忆卡片"],
+  },
+  {
     path: "/spaces",
     mustContain: ["Spaces", "AI 建议"],
   },
   {
     path: "/memory/m-agent-trends",
-    mustContain: ["原始内容", "AI Agent 产品设计趋势"],
+    mustContain: [
+      "原始内容",
+      "AI Agent 产品设计趋势",
+      "操作历史",
+      "重新安排复习",
+      "加入 / 更换 Space",
+      "转为任务",
+      "生成记忆卡片",
+    ],
   },
   {
     path: "/spaces/product-research",
     mustContain: ["产品研究", "Space Stats", "推荐下一步"],
+  },
+  {
+    path: "/settings",
+    mustContain: ["Settings", "Data Foundation", "Export", "Import"],
+  },
+  {
+    path: "/settings/archived",
+    mustContain: ["Archived", "Archive Count"],
   },
 ];
 

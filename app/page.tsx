@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AppShell } from "./components/AppShell";
 import {
   getCuratorFocusSpaces,
+  getMemories,
   getTodayCompletedCount,
   getTodayReviewItems,
   useMemoryBoxState,
@@ -14,9 +15,7 @@ export default function Home() {
   const reviewItems = getTodayReviewItems();
   const leadMemory = reviewItems[0];
   const completedToday = getTodayCompletedCount();
-  const recentMemories = state.memories
-    .filter((memory) => memory.status === "active")
-    .slice(0, 3);
+  const recentMemories = getMemories().slice(0, 3);
   const focusSpaces = getCuratorFocusSpaces(3);
   const leadSpace = focusSpaces[0];
   const secondarySpace = focusSpaces[1];
@@ -162,8 +161,9 @@ export default function Home() {
               <div className="mt-5 space-y-3">
                 {reviewItems.length > 0 ? (
                   reviewItems.map((memory, index) => (
-                    <div
+                    <Link
                       key={memory.id}
+                      href={`/memory/${memory.id}`}
                       className="rounded-[16px] border border-[var(--line)] bg-white p-4"
                     >
                       <div className="flex items-center justify-between gap-3">
@@ -175,7 +175,7 @@ export default function Home() {
                       <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
                         {memory.title}
                       </p>
-                    </div>
+                    </Link>
                   ))
                 ) : (
                   <div className="rounded-[16px] border border-dashed border-[var(--line)] bg-white p-4 text-sm leading-6 text-[var(--muted)]">

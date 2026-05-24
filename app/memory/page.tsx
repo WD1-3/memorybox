@@ -4,17 +4,18 @@ import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 import { AppShell } from "../components/AppShell";
 import {
+  getMemories,
   getMemorySearchSnapshot,
   searchMemories,
   useMemoryBoxState,
 } from "../lib/memoryStore";
 
 export default function MemoryPage() {
-  const state = useMemoryBoxState();
+  useMemoryBoxState();
   const [searchQuery, setSearchQuery] = useState("");
   const deferredQuery = useDeferredValue(searchQuery);
 
-  const memories = state.memories.filter((memory) => memory.status === "active");
+  const memories = getMemories();
   const searchSnapshot = getMemorySearchSnapshot(deferredQuery);
   const searchResults = searchMemories(deferredQuery);
 
