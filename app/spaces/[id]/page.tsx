@@ -2,323 +2,341 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AppShell } from "../../components/AppShell";
+import { InlineNotice } from "../../components/InlineNotice";
 import {
-    deleteCustomSpace,
-    getSpaceById,
-    getSpaceItems,
-    isDefaultSpace,
-    removeMemoryFromSpace,
-    updateSpace,
-    type MemoryItem,
-    type SmartSpace,
+  deleteCustomSpace,
+  getSpaceById,
+  getSpaceCuratorSnapshot,
+  getSpaceItems,
+  getSpaceMemoryReason,
+  getSpaceStats,
+  isDefaultSpace,
+  removeMemoryFromSpace,
+  useMemoryBoxState,
 } from "../../lib/memoryStore";
 
 export default function SpaceDetailPage() {
-    const params = useParams();
-    const router = useRouter();
-    const spaceId = String(params.id);
+  const params = useParams();
+  const router = useRouter();
+  useMemoryBoxState();
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState("");
 
-    const [space, setSpace] = useState<SmartSpace | null>(null);
-    const [items, setItems] = useState<MemoryItem[]>([]);
-    const [editName, setEditName] = useState("");
-    const [editDescription, setEditDescription] = useState("");
-    const [message, setMessage] = useState("");
+  const spaceId = String(params.id);
+  const space = getSpaceById(spaceId);
+  const items = getSpaceItems(spaceId);
+  const stats = getSpaceStats(spaceId);
+  const curatorSnapshot = getSpaceCuratorSnapshot(spaceId);
 
-    function refreshSpace() {
-        const currentSpace = getSpaceById(spaceId);
-        const currentItems = getSpaceItems(spaceId);
-
-        setSpace(currentSpace);
-        setItems(currentItems);
-
-        if (currentSpace) {
-            setEditName(currentSpace.name);
-            setEditDescription(currentSpace.description);
-        }
-    }
-
-    useEffect(() => {
-        refreshSpace();
-    }, [spaceId]);
-
-    function handleRemove(itemId: string) {
-        removeMemoryFromSpace(spaceId, itemId);
-        refreshSpace();
-    }
-
-    function handleUpdateSpace() {
-        if (!space) return;
-
-        if (!editName.trim()) {
-            alert("空间名称不能为空");
-            return;
-        }
-
-        const updated = updateSpace(space.id, {
-            name: editName,
-            description: editDescription,
-        });
-
-        if (!updated) {
-            alert("保存失败，没有找到这个空间");
-            return;
-        }
-
-        setSpace(updated);
-        setMessage("空间信息已保存");
-    }
-
-    function handleDeleteSpace() {
-        if (!space) return;
-
-        const confirmed = window.confirm(
-            `确定要删除「${space.name}」吗？空间里的资料不会被删除，只会移出这个空间。`
-        );
-
-        if (!confirmed) return;
-
-        const success = deleteCustomSpace(space.id);
-
-        if (!success) {
-            alert("系统默认空间暂时不能删除");
-            return;
-        }
-
-        router.push("/spaces");
-    }
-
-    if (!space) {
-        return (
-            <AppShell>
-                <div className="mx-auto max-w-4xl">
-                    <section className="rounded-[32px] bg-white/80 p-8 shadow-sm">
-                        <h1 className="text-2xl font-bold">没有找到这个空间</h1>
-
-                        <Link
-                            href="/spaces"
-                            className="mt-6 inline-flex rounded-full bg-black px-5 py-3 text-sm font-medium text-white"
-                        >
-                            返回 Spaces
-                        </Link>
-                    </section>
-                </div>
-            </AppShell>
-        );
-    }
-
-    const defaultSpace = isDefaultSpace(space.id);
-
+  if (!space) {
     return (
-        <AppShell>
-            <div className="mx-auto max-w-6xl">
-                <div className="mb-6">
-                    <Link href="/spaces" className="text-sm text-neutral-500">
-                        ← 返回 Spaces
-                    </Link>
-                </div>
-
-                <section className="mb-8 overflow-hidden rounded-[36px] bg-white shadow-sm">
-                    <div
-                        className={`flex h-56 items-center justify-center bg-gradient-to-br ${space.color} text-6xl`}
-                    >
-                        {space.icon}
-                    </div>
-
-                    <div className="p-8">
-                        <div className="mb-4 flex flex-wrap items-center gap-3">
-                            <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs">
-                                {space.type}
-                            </span>
-
-                            <span className="rounded-full bg-[#F7F1E8] px-3 py-1 text-xs text-neutral-600">
-                                {items.length} 条资料
-                            </span>
-
-                            {defaultSpace ? (
-                                <span className="rounded-full bg-blue-50 px-3 py-1 text-xs text-blue-700">
-                                    系统默认空间
-                                </span>
-                            ) : (
-                                <span className="rounded-full bg-green-50 px-3 py-1 text-xs text-green-700">
-                                    自定义空间
-                                </span>
-                            )}
-                        </div>
-
-                        <h1 className="text-4xl font-bold tracking-tight">
-                            {space.name}
-                        </h1>
-
-                        <p className="mt-4 max-w-3xl text-neutral-600">
-                            {space.description}
-                        </p>
-                    </div>
-                </section>
-
-                <section className="mb-8 grid gap-6 lg:grid-cols-[1fr_1fr]">
-                    <div className="rounded-[32px] bg-white/80 p-7 shadow-sm">
-                        <p className="text-sm font-medium text-neutral-500">编辑空间</p>
-
-                        <h2 className="mt-3 text-2xl font-semibold">
-                            修改名称和描述
-                        </h2>
-
-                        <div className="mt-5 space-y-4">
-                            <input
-                                value={editName}
-                                onChange={(event) => {
-                                    setEditName(event.target.value);
-                                    setMessage("");
-                                }}
-                                placeholder="空间名称"
-                                className="w-full rounded-full border border-black/5 bg-[#FBF8F2] px-5 py-4 text-sm outline-none transition focus:border-black/20"
-                            />
-
-                            <textarea
-                                value={editDescription}
-                                onChange={(event) => {
-                                    setEditDescription(event.target.value);
-                                    setMessage("");
-                                }}
-                                placeholder="空间描述"
-                                className="h-28 w-full resize-none rounded-[24px] border border-black/5 bg-[#FBF8F2] p-5 text-sm leading-6 outline-none transition focus:border-black/20"
-                            />
-
-                            <div className="flex flex-wrap items-center gap-3">
-                                <button
-                                    onClick={handleUpdateSpace}
-                                    className="rounded-full bg-black px-5 py-3 text-sm font-medium text-white"
-                                >
-                                    保存修改
-                                </button>
-
-                                {message && (
-                                    <p className="text-sm text-green-700">{message}</p>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="rounded-[32px] bg-white/80 p-7 shadow-sm">
-                        <p className="text-sm font-medium text-neutral-500">危险操作</p>
-
-                        <h2 className="mt-3 text-2xl font-semibold">
-                            删除空间
-                        </h2>
-
-                        <p className="mt-3 leading-7 text-neutral-600">
-                            删除空间不会删除里面的资料，只会删除这个空间本身。资料仍然保留在 Memory 里。
-                        </p>
-
-                        {defaultSpace ? (
-                            <div className="mt-6 rounded-[24px] bg-blue-50 p-5 text-sm leading-6 text-blue-700">
-                                这是系统默认空间，当前不允许删除。你可以编辑它的名称和描述。
-                            </div>
-                        ) : (
-                            <button
-                                onClick={handleDeleteSpace}
-                                className="mt-6 rounded-full bg-red-50 px-5 py-3 text-sm font-medium text-red-600"
-                            >
-                                删除这个空间
-                            </button>
-                        )}
-                    </div>
-                </section>
-
-                <section className="mb-8 rounded-[32px] bg-[#1F1F1F] p-7 text-white shadow-sm">
-                    <p className="text-sm text-white/50">AI Insight</p>
-
-                    <h2 className="mt-3 text-2xl font-semibold">空间洞察</h2>
-
-                    <p className="mt-3 max-w-3xl leading-7 text-white/70">
-                        {space.insightSummary}
-                    </p>
-
-                    <div className="mt-5 grid gap-3 md:grid-cols-3">
-                        <div className="rounded-[24px] bg-white/10 p-4">
-                            <p className="text-sm text-white/50">核心痛点</p>
-                            <p className="mt-2 text-sm leading-6">
-                                资料容易保存，但缺少后续再激活。
-                            </p>
-                        </div>
-
-                        <div className="rounded-[24px] bg-white/10 p-4">
-                            <p className="text-sm text-white/50">关键机会</p>
-                            <p className="mt-2 text-sm leading-6">
-                                把资料转成项目、任务和复习卡片。
-                            </p>
-                        </div>
-
-                        <div className="rounded-[24px] bg-white/10 p-4">
-                            <p className="text-sm text-white/50">下一步</p>
-                            <p className="mt-2 text-sm leading-6">
-                                从这个空间里挑 3 条资料生成行动项。
-                            </p>
-                        </div>
-                    </div>
-                </section>
-
-                {items.length === 0 ? (
-                    <section className="rounded-[32px] bg-white/80 p-8 shadow-sm">
-                        <h2 className="text-xl font-semibold">这个空间还没有资料</h2>
-                        <p className="mt-3 text-neutral-600">
-                            去 Memory 打开一条资料，在详情页把它加入这个空间。
-                        </p>
-
-                        <Link
-                            href="/memory"
-                            className="mt-6 inline-flex rounded-full bg-black px-5 py-3 text-sm font-medium text-white"
-                        >
-                            去 Memory 选择资料
-                        </Link>
-                    </section>
-                ) : (
-                    <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-                        {items.map((memory) => (
-                            <article
-                                key={memory.id}
-                                className="rounded-[28px] bg-white p-6 shadow-sm"
-                            >
-                                <div className="mb-5 h-32 rounded-[24px] bg-gradient-to-br from-blue-100 via-purple-100 to-orange-100" />
-
-                                <div className="mb-3 flex items-center justify-between">
-                                    <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs">
-                                        {memory.type}
-                                    </span>
-
-                                    <span className="text-xs text-neutral-400">
-                                        {memory.time}
-                                    </span>
-                                </div>
-
-                                <h2 className="text-lg font-semibold">{memory.title}</h2>
-
-                                <p className="mt-3 text-sm leading-6 text-neutral-600">
-                                    {memory.summary}
-                                </p>
-
-                                <div className="mt-5 flex flex-wrap gap-2">
-                                    <Link
-                                        href={`/memory/${memory.id}`}
-                                        className="rounded-full bg-neutral-100 px-4 py-2 text-sm font-medium"
-                                    >
-                                        查看详情
-                                    </Link>
-
-                                    <button
-                                        onClick={() => handleRemove(memory.id)}
-                                        className="rounded-full bg-red-50 px-4 py-2 text-sm font-medium text-red-600"
-                                    >
-                                        移出空间
-                                    </button>
-                                </div>
-                            </article>
-                        ))}
-                    </section>
-                )}
-            </div>
-        </AppShell>
+      <AppShell>
+        <div className="mx-auto max-w-4xl px-1 pb-8 pt-2">
+          <section className="surface-card rounded-[32px] p-8">
+            <h1 className="text-2xl font-semibold">没有找到这个空间</h1>
+            <Link
+              href="/spaces"
+              className="primary-button mt-6 inline-flex rounded-full px-5 py-3 text-sm font-semibold"
+            >
+              回到 Spaces
+            </Link>
+          </section>
+        </div>
+      </AppShell>
     );
+  }
+
+  const canDelete = !isDefaultSpace(space.id);
+
+  function handleDeleteSpace() {
+    if (!space) {
+      return;
+    }
+
+    const success = deleteCustomSpace(space.id);
+
+    if (success) {
+      router.push("/spaces");
+    }
+  }
+
+  return (
+    <AppShell>
+      <div className="mx-auto max-w-6xl space-y-6 px-1 pb-8 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link href="/spaces" className="text-sm text-[var(--muted)]">
+            返回 Spaces
+          </Link>
+
+          {canDelete ? (
+            <button
+              onClick={() => setShowDeleteConfirm((current) => !current)}
+              className="secondary-button rounded-full px-4 py-2 text-sm"
+            >
+              删除这个空间
+            </button>
+          ) : null}
+        </div>
+
+        {showDeleteConfirm ? (
+          <InlineNotice
+            title={`确认删除「${space.name}」？`}
+            tone="danger"
+            actions={
+              <>
+                <button
+                  onClick={handleDeleteSpace}
+                  className="secondary-button rounded-full px-4 py-2 text-sm font-semibold"
+                >
+                  删除空间
+                </button>
+                <button
+                  onClick={() => setShowDeleteConfirm(false)}
+                  className="rounded-full border border-[var(--line)] bg-white/75 px-4 py-2 text-sm text-[var(--muted)]"
+                >
+                  先保留
+                </button>
+              </>
+            }
+          >
+            空间里的记忆不会被删除，只会从这个主题场里移除。
+          </InlineNotice>
+        ) : null}
+
+        {feedbackMessage ? (
+          <InlineNotice title="空间已更新" tone="success">
+            {feedbackMessage}
+          </InlineNotice>
+        ) : null}
+
+        <section className="surface-card overflow-hidden rounded-[20px]">
+          <div className="p-8">
+            <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-[16px] bg-[var(--blue-soft)] text-2xl text-[var(--blue)]">
+              {space.icon}
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--muted)]">
+              <span className="rounded-full bg-[var(--paper-soft)] px-3 py-1">
+                {space.type === "pinned"
+                  ? "Pinned"
+                  : space.type === "ai"
+                    ? "AI Theme"
+                    : "Personal Lens"}
+              </span>
+              <span>{stats.activeItemCount} 条记忆</span>
+              <span>最近加入 {stats.recentAddedLabel}</span>
+              <span>{stats.dueItemCount} 条待复习</span>
+            </div>
+
+            <h1 className="mt-5 text-4xl font-semibold leading-tight md:text-5xl">
+              {space.name}
+            </h1>
+            <p className="mt-4 max-w-3xl text-base leading-8 text-[var(--muted)]">
+              {space.description}
+            </p>
+          </div>
+        </section>
+
+        <section className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+          <div className="surface-card rounded-[20px] p-6 lg:col-span-2">
+            <p className="eyebrow">Space Stats</p>
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              {[
+                {
+                  label: "资料数",
+                  value: stats.activeItemCount,
+                  detail: "当前活跃资料",
+                },
+                {
+                  label: "最近加入",
+                  value: stats.recentAddedLabel,
+                  detail: "来自 Review 或详情页动作",
+                },
+                {
+                  label: "待复习",
+                  value: stats.dueItemCount,
+                  detail: "现在适合回看的资料",
+                },
+              ].map((metric) => (
+                <div
+                  key={metric.label}
+                  className="rounded-[16px] bg-[var(--paper-soft)] p-4"
+                >
+                  <p className="text-xs text-[var(--muted)]">{metric.label}</p>
+                  <p className="mt-2 text-lg font-semibold">{metric.value}</p>
+                  <p className="mt-2 text-xs text-[var(--muted)]">{metric.detail}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="surface-card rounded-[20px] p-6">
+            <p className="eyebrow">Signal</p>
+            <h2 className="mt-3 text-2xl font-semibold">当前主题信号</h2>
+            <p className="mt-4 text-sm leading-7 text-[var(--muted)]">
+              {space.signal}
+            </p>
+          </div>
+
+          <div className="surface-card rounded-[20px] p-6">
+            <p className="eyebrow">Next Step</p>
+            <h2 className="mt-3 text-2xl font-semibold">下一步更适合做什么</h2>
+            <p className="mt-4 text-sm leading-7 text-[var(--muted)]">
+              {space.nextStep}
+            </p>
+          </div>
+        </section>
+
+        <section className="surface-card rounded-[20px] p-6">
+          <p className="eyebrow">AI Insight</p>
+          <h2 className="mt-3 text-2xl font-semibold leading-tight">
+            这个主题现在在说明什么？
+          </h2>
+          <p className="mt-4 max-w-3xl text-sm leading-7 text-[var(--muted)]">
+            {space.insightSummary}
+          </p>
+        </section>
+
+        {curatorSnapshot ? (
+          <section className="surface-card rounded-[20px] p-6 md:p-8">
+            <p className="eyebrow">Curator Lens</p>
+            <h2 className="mt-3 text-2xl font-semibold leading-tight">
+              为什么这些记忆会聚在这里
+            </h2>
+            <p className="mt-4 max-w-3xl text-sm leading-7 text-[var(--muted)]">
+              {curatorSnapshot.headline}
+            </p>
+            <p className="mt-3 max-w-3xl text-sm leading-7 text-[var(--muted)]">
+              {curatorSnapshot.summary}
+            </p>
+
+            <div className="mt-5 flex flex-wrap gap-2">
+              {curatorSnapshot.chips.map((chip) => (
+                <span
+                  key={chip}
+                  className="rounded-full bg-[var(--paper-soft)] px-4 py-2 text-sm text-[var(--muted)]"
+                >
+                  {chip}
+                </span>
+              ))}
+            </div>
+
+            <div className="mt-6 rounded-[16px] border border-[var(--line)] bg-white p-5">
+              <p className="text-sm font-semibold">策展下一步</p>
+              <p className="mt-2 text-sm leading-7 text-[var(--muted)]">
+                {curatorSnapshot.nextPrompt}
+              </p>
+            </div>
+          </section>
+        ) : null}
+
+        {items.length === 0 ? (
+          <section className="surface-card rounded-[20px] p-8 text-center">
+            <h2 className="text-2xl font-semibold">这个空间还没有记忆进入</h2>
+            <p className="mt-3 text-sm leading-7 text-[var(--muted)]">
+              最自然的路径是先在 Review 里接受 AI 推荐，或者在记忆详情页手动推进到这里。
+            </p>
+            <Link
+              href="/review"
+              className="primary-button mt-6 inline-flex rounded-full px-5 py-3 text-sm font-semibold"
+            >
+              去做 Review
+            </Link>
+          </section>
+        ) : (
+          <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {items.map((memory) => {
+              const reason = getSpaceMemoryReason(space.id, memory);
+
+              return (
+                <article
+                  key={memory.id}
+                  className="surface-card rounded-[18px] p-5"
+                >
+                  <div className="mb-4 h-2 rounded-full bg-[var(--blue)]" />
+                  <div className="flex items-center justify-between gap-3 text-xs text-[var(--muted)]">
+                    <span>{memory.type}</span>
+                    <span>{memory.time}</span>
+                  </div>
+                  <h2 className="mt-3 text-lg font-semibold">{memory.title}</h2>
+                  <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+                    {memory.summary}
+                  </p>
+
+                  <div className="mt-4 rounded-[16px] bg-[var(--paper-soft)] p-4">
+                    <span className="rounded-full bg-white px-3 py-1 text-xs text-[var(--muted)]">
+                      {reason.label}
+                    </span>
+                    <p className="mt-3 text-sm font-semibold">{reason.title}</p>
+                    <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+                      {reason.detail}
+                    </p>
+                  </div>
+
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    <Link
+                      href={`/memory/${memory.id}`}
+                      className="secondary-button rounded-full px-4 py-2 text-sm"
+                    >
+                      查看记忆
+                    </Link>
+                    <button
+                      onClick={() => {
+                        removeMemoryFromSpace(space.id, memory.id);
+                        setShowDeleteConfirm(false);
+                        setFeedbackMessage(`已把「${memory.title}」移出这个主题场。`);
+                      }}
+                      className="secondary-button rounded-full px-4 py-2 text-sm"
+                    >
+                      移出空间
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </section>
+        )}
+
+        <section className="surface-card rounded-[20px] p-6">
+          <p className="eyebrow">Recommended Action</p>
+          <h2 className="mt-3 text-2xl font-semibold">推荐下一步</h2>
+          <p className="mt-3 text-sm leading-7 text-[var(--muted)]">
+            {stats.activeItemCount >= 3
+              ? "这个主题已经有足够材料，可以先生成一版 Space Summary，看看它是否指向同一个长期判断。"
+              : stats.dueItemCount > 0
+                ? "这里有资料已经到了回看窗口，下一步更适合复习这个 Space。"
+                : "这个空间还需要更多材料，先从 Memory 添加资料会更自然。"}
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            {stats.activeItemCount >= 3 ? (
+              <button className="primary-button rounded-full px-5 py-3 text-sm font-semibold">
+                生成 Space Summary
+              </button>
+            ) : stats.dueItemCount > 0 ? (
+              <Link
+                href="/review"
+                className="primary-button rounded-full px-5 py-3 text-sm font-semibold"
+              >
+                复习这个 Space
+              </Link>
+            ) : (
+              <Link
+                href="/memory"
+                className="primary-button rounded-full px-5 py-3 text-sm font-semibold"
+              >
+                从 Memory 添加资料
+              </Link>
+            )}
+            <Link
+              href="/memory"
+              className="secondary-button rounded-full px-5 py-3 text-sm"
+            >
+              打开 Memory
+            </Link>
+          </div>
+        </section>
+      </div>
+    </AppShell>
+  );
 }

@@ -1,104 +1,222 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { AppShell } from "../components/AppShell";
-import { addMemory, type MemoryItem } from "../lib/memoryStore";
+import { InlineNotice } from "../components/InlineNotice";
+import {
+  addMemory,
+  getCaptureInsight,
+  getRecommendedSpace,
+  getReviewLaterLabel,
+  getTodayReviewItems,
+  useMemoryBoxState,
+  type MemoryItem,
+} from "../lib/memoryStore";
 
 export default function CapturePage() {
-    const [content, setContent] = useState("");
-    const [savedMemory, setSavedMemory] = useState<MemoryItem | null>(null);
+  useMemoryBoxState();
+  const [content, setContent] = useState("");
+  const [reason, setReason] = useState("");
+  const [savedMemory, setSavedMemory] = useState<MemoryItem | null>(null);
+  const [validationMessage, setValidationMessage] = useState("");
 
-    function handleSave() {
-        if (!content.trim()) {
-            alert("请先输入一个链接或一段文字");
-            return;
-        }
-
-        const memory = addMemory(content);
-        setSavedMemory(memory);
-        setContent("");
+  function handleSave() {
+    if (!content.trim()) {
+      setValidationMessage("先放进来一条内容，链接、摘录或一句想法都可以。");
+      return;
     }
 
-    return (
-        <AppShell>
-            <div className="mx-auto max-w-4xl">
-                <header className="mb-8">
-                    <p className="text-sm text-neutral-500">Capture</p>
-                    <h1 className="mt-2 text-4xl font-bold tracking-tight">
-                        先保存，后整理
-                    </h1>
-                    <p className="mt-3 max-w-2xl text-neutral-600">
-                        把链接、摘录、灵感先丢进 MemoryBox。AI 会在后面帮你理解、摘要和安排复习。
-                    </p>
-                </header>
+    startTransition(() => {
+      const memory = addMemory(content, reason);
+      setSavedMemory(memory);
+      setValidationMessage("");
+      setContent("");
+      setReason("");
+    });
+  }
 
-                <section className="rounded-[32px] bg-white/80 p-8 shadow-sm">
-                    <label className="text-sm font-medium text-neutral-600">
-                        输入 URL 或文本
-                    </label>
+  const recommendedSpace = savedMemory ? getRecommendedSpace(savedMemory) : null;
+  const previewQueue = getTodayReviewItems();
 
-                    <textarea
-                        value={content}
-                        onChange={(event) => {
-                            setContent(event.target.value);
-                            setSavedMemory(null);
-                        }}
-                        placeholder="例如：https://example.com/article 或者粘贴一段你想保存的文字"
-                        className="mt-4 h-56 w-full resize-none rounded-[24px] border border-black/5 bg-[#FBF8F2] p-5 text-sm leading-6 outline-none transition focus:border-black/20"
-                    />
-
-                    <div className="mt-5 flex flex-wrap items-center gap-3">
-                        <button
-                            onClick={handleSave}
-                            className="rounded-full bg-black px-6 py-3 text-sm font-medium text-white"
-                        >
-                            保存到 MemoryBox
-                        </button>
-
-                        <p className="text-sm text-neutral-500">
-                            保存后会自动生成标题、摘要、标签和保存原因。
-                        </p>
-                    </div>
-
-                    {savedMemory && (
-                        <div className="mt-6 rounded-[24px] bg-green-50 p-5 text-sm text-green-700">
-                            <p className="font-medium">已保存：{savedMemory.title}</p>
-                            <p className="mt-2">{savedMemory.reason}</p>
-
-                            <Link
-                                href="/memory"
-                                className="mt-4 inline-flex rounded-full bg-green-100 px-4 py-2 text-sm font-medium text-green-800"
-                            >
-                                去 Memory 查看
-                            </Link>
-                        </div>
-                    )}
-                </section>
-
-                <section className="mt-8 grid gap-4 md:grid-cols-3">
-                    <div className="rounded-[24px] bg-white/70 p-5 shadow-sm">
-                        <p className="font-medium">URL</p>
-                        <p className="mt-2 text-sm leading-6 text-neutral-500">
-                            保存文章、网页、工具、竞品页面。
-                        </p>
-                    </div>
-
-                    <div className="rounded-[24px] bg-white/70 p-5 shadow-sm">
-                        <p className="font-medium">Text</p>
-                        <p className="mt-2 text-sm leading-6 text-neutral-500">
-                            保存灵感、摘录、想法、金句。
-                        </p>
-                    </div>
-
-                    <div className="rounded-[24px] bg-white/70 p-5 shadow-sm">
-                        <p className="font-medium">AI</p>
-                        <p className="mt-2 text-sm leading-6 text-neutral-500">
-                            后续会接入真实 AI，自动理解内容。
-                        </p>
-                    </div>
-                </section>
+  return (
+    <AppShell>
+      <div className="mx-auto min-w-0 max-w-6xl space-y-6 px-1 pb-8 pt-2">
+        <header className="surface-card rounded-[20px] px-6 py-7 md:px-8">
+          <p className="eyebrow">Capture</p>
+          <div className="mt-3 grid gap-4 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
+            <div>
+              <h1 className="break-words text-4xl font-semibold leading-tight sm:text-5xl">
+                先接住它，
+                <br />
+                再让它慢慢变清楚。
+              </h1>
+              <p className="mt-4 max-w-2xl text-sm leading-7 text-[var(--muted)] md:text-base">
+                Capture 不想让你填表。内容先进入系统，再由 AI 给出第一轮理解、推荐主题和回归时机。
+              </p>
             </div>
-        </AppShell>
-    );
+
+            <div className="apple-panel rounded-[18px] p-5">
+              <p className="eyebrow">After Save</p>
+              <p className="mt-3 text-sm leading-7 text-[var(--muted)]">
+                保存之后立刻反馈，而不是让 Capture 停在“提交成功”。内容会马上得到一份可继续行动的解释。
+              </p>
+            </div>
+          </div>
+        </header>
+
+        <section className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
+          <div className="surface-card rounded-[20px] p-6 md:p-8">
+            <label className="text-sm font-semibold text-[var(--muted)]">
+              内容本身
+            </label>
+            <textarea
+              value={content}
+              onChange={(event) => {
+                setContent(event.target.value);
+                setSavedMemory(null);
+                setValidationMessage("");
+              }}
+              placeholder="可以直接贴链接，也可以贴一段文字、摘录或突然出现的想法。"
+              className="mt-4 h-56 w-full resize-none rounded-[16px] border border-[var(--line)] bg-[var(--paper-soft)] px-5 py-5 text-sm leading-7 outline-none"
+            />
+
+            <label className="mt-5 block text-sm font-semibold text-[var(--muted)]">
+              为什么想把它留下（可选）
+            </label>
+            <textarea
+              value={reason}
+              onChange={(event) => {
+                setReason(event.target.value);
+                setSavedMemory(null);
+              }}
+              placeholder="一句话就够，比如：这条可能会影响我后面的产品判断。"
+              className="mt-4 h-28 w-full resize-none rounded-[16px] border border-[var(--line)] bg-white px-5 py-4 text-sm leading-7 outline-none"
+            />
+
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <button
+                onClick={handleSave}
+                className="primary-button rounded-full px-6 py-3 text-sm font-semibold"
+              >
+                放进 MemoryBox
+              </button>
+              <p className="text-sm text-[var(--muted)]">
+                先轻保存，系统随后补上标题、摘要、推荐主题和复习时机。
+              </p>
+            </div>
+
+            {validationMessage ? (
+              <div className="mt-5">
+                <InlineNotice title="还差一点内容" tone="warning">
+                  {validationMessage}
+                </InlineNotice>
+              </div>
+            ) : null}
+          </div>
+
+          <section className="surface-card rounded-[20px] p-6 md:p-8">
+            <p className="eyebrow">Instant Feedback</p>
+
+            {savedMemory ? (
+              <>
+                <div className="apple-panel mt-4 rounded-[18px] p-5">
+                  <p className="text-sm font-semibold">AI 初步理解</p>
+                  <h2 className="mt-3 text-2xl font-semibold">{savedMemory.title}</h2>
+                  <p className="mt-3 text-sm leading-7 text-[var(--muted)]">
+                    {savedMemory.summary}
+                  </p>
+                </div>
+
+                <div className="mt-4 rounded-[16px] border border-[var(--line)] bg-white p-5">
+                  <p className="text-sm font-semibold">为什么它会回来</p>
+                  <p className="mt-2 text-sm leading-7 text-[var(--muted)]">
+                    {getCaptureInsight(savedMemory.id)}
+                  </p>
+                </div>
+
+                <div className="mt-4 grid gap-3 md:grid-cols-2">
+                  <div className="rounded-[16px] bg-[var(--paper-soft)] p-5">
+                    <p className="text-sm font-semibold">候选 Space</p>
+                    <p className="mt-2 text-sm leading-7 text-[var(--muted)]">
+                      {recommendedSpace?.name ?? "Top of Mind"}
+                    </p>
+                  </div>
+
+                  <div className="rounded-[16px] bg-[var(--paper-soft)] p-5">
+                    <p className="text-sm font-semibold">建议回看时机</p>
+                    <p className="mt-2 text-sm leading-7 text-[var(--muted)]">
+                      {getReviewLaterLabel(savedMemory)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-5 flex flex-wrap gap-3">
+                  <Link
+                    href="/review"
+                    className="primary-button rounded-full px-5 py-3 text-sm font-semibold"
+                  >
+                    直接去 Review
+                  </Link>
+                  <Link
+                    href={`/spaces/${recommendedSpace?.id ?? "top-of-mind"}`}
+                    className="secondary-button rounded-full px-5 py-3 text-sm"
+                  >
+                    去看推荐 Space
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 className="mt-3 text-2xl font-semibold leading-tight">
+                  保存之后，这里会立刻告诉你它进入了什么语境。
+                </h2>
+                <p className="mt-4 text-sm leading-7 text-[var(--muted)]">
+                  Capture 的丰富性不来自更多字段，而来自保存后马上出现的理解、去向和下一步动作。
+                </p>
+                <div className="mt-6 space-y-3">
+                  <div className="rounded-[16px] border border-[var(--line)] bg-white p-4 text-sm leading-6 text-[var(--muted)]">
+                    候选标题和摘要
+                  </div>
+                  <div className="rounded-[16px] border border-[var(--line)] bg-white p-4 text-sm leading-6 text-[var(--muted)]">
+                    推荐 Space
+                  </div>
+                  <div className="rounded-[16px] border border-[var(--line)] bg-white p-4 text-sm leading-6 text-[var(--muted)]">
+                    建议回看时机
+                  </div>
+                </div>
+              </>
+            )}
+          </section>
+        </section>
+
+        <section className="surface-card rounded-[20px] p-6 md:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="eyebrow">Today Queue</p>
+              <h2 className="mt-3 text-xl font-semibold">今天已经在等你的记忆</h2>
+            </div>
+            <Link href="/review" className="text-sm text-[var(--blue)]">
+              去看全部队列
+            </Link>
+          </div>
+
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
+            {previewQueue.map((memory) => (
+              <div
+                key={memory.id}
+                className="rounded-[16px] border border-[var(--line)] bg-white p-4"
+              >
+                <p className="text-xs text-[var(--muted)]">{memory.type}</p>
+                <h3 className="mt-2 text-base font-semibold">{memory.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+                  {memory.whyNow}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </AppShell>
+  );
 }
